@@ -154,6 +154,30 @@ class TestBuildDreamPrompt:
         assert cursor == 2
         assert "Read lines 4-4 (inclusive): 1 pending records" in prompt
 
+    async def test_invalid_utf8_in_history_does_not_block_dream_or_append(self, store):
+        store.append_history("first")
+        with store.history_file.open("ab") as journal:
+            journal.write(b'{"cursor": 2, "timestamp": "2026-04-01 10:00", "content": "caf\xe9"}\n')
+
+        assert store.append_history("第三条") == 3
+        entries = store.read_unprocessed_history(since_cursor=0)
+        assert [e["content"] for e in entries] == ["first", "caf\ufffd", "第三条"]
+
+        store.set_last_dream_cursor(1)
+        prompt, cursor = store.build_dream_prompt()
+        assert cursor == 3
+        assert "Read lines 2-3" in prompt
+        result = await store.build_dream_tools().execute("read_file", {
+            "path": str(store.history_file), "offset": 2, "limit": 2,
+        })
+        assert "caf\ufffd" in result
+        assert "第三条" in result
+
+        unrelated = store.workspace / "history.jsonl"
+        unrelated.write_bytes(store.history_file.read_bytes())
+        result = await store.build_dream_tools().execute("read_file", {"path": str(unrelated)})
+        assert "Cannot read binary file" in result
+
     async def test_history_range_counts_unicode_separators_as_read_file_lines(self, store):
         store.append_history("old\u2028record")
         store.set_last_dream_cursor(1)

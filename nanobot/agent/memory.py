@@ -384,7 +384,7 @@ class MemoryStore:
 
     def _iter_entries(self) -> Iterator[tuple[range, dict[str, Any]]]:
         with suppress(FileNotFoundError):
-            with open(self.history_file, "r", encoding="utf-8") as f:
+            with open(self.history_file, "r", encoding="utf-8", errors="replace") as f:
                 line_number = 1
                 for line in f:
                     lines = range(line_number, line_number + len(line.splitlines()))

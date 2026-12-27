@@ -389,7 +389,13 @@ class ReadFileTool(_FsTool):
         text = _TextRange(selected_offset, selected_limit, self._MAX_CHARS)
         allow_latin = not bom_length and fp.suffix.lower() in _TEXT_EXTENSIONS
         latin: _TextRange | None = None
-        decoder = codecs.getincrementaldecoder(encoding)(errors="strict")
+        # Dream reads the same journal ranges that MemoryStore scans for pending entries.
+        errors = "strict"
+        if not bom_length and fp.name == paths.MEMORY_JOURNAL_PATH.name:
+            workspace = self._files.display_workspace
+            if workspace is not None and fp == workspace.resolve() / paths.MEMORY_JOURNAL_PATH:
+                errors = "replace"
+        decoder = codecs.getincrementaldecoder(encoding)(errors=errors)
         digest = hashlib.sha256()
         bytes_read = 0
         decoded_bytes = 0
